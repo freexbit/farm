@@ -31,20 +31,29 @@ function App() {
     border: "1px solid #e2e8e4",
   }
 
-  const [count, setCount] = useState(0)
   const [data, setData] = useState(null)
   const [selectedPlot, setSelectedPlot] = useState(null)
   const [activeMenu, setActiveMenu] = useState("대시보드")
   const [valveAuto, setValveAuto] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     fetch("/api/dashboard")
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then((d) => {
         setData(d);
-        setSelectedPlot(d.plots[2]); // A-03 기본 선택
+        if (Array.isArray(d.plots) && d.plots.length > 0) {
+          setSelectedPlot(d.plots[Math.min(2, d.plots.length - 1)]);
+        }
+        //setSelectedPlot(d.plots[2]); // A-03 기본 선택
       })
   }, [])
+
+  if (error)
+    return <div style={{ padding: 24, color: "#b91c1c" }}>데이터 로드 실패: {error}</div>;
 
   if (!data) return <div style={{ padding: 24 }}>불러오는 중...</div>;
 
@@ -55,18 +64,7 @@ function App() {
     }));
   }
 
-//  return <pre>{JSON.stringify(data, null, 2)}</pre>;
-/*
-  return (
-    <>
-      <h1>벼농사 대시보드</h1>
-      <p>기온: {data.weather.temp}°C / 논 수위: {data.water.level_cm}cm</p>
-      <pre>{JSON.stringify(data.plots, null, 2)}</pre>
-    </>
-  );
-*/
-
-const renderPage = () => {
+  const renderPage = () => {
     switch (activeMenu) {
       case "대시보드":
         return (
@@ -95,7 +93,15 @@ const renderPage = () => {
                   ))}
                 </div>
                 {selectedPlot && (
-                  <div style={{ marginTop: 12, padding: 12, border: "1px solid #e2e8e4", borderRadius: 8, background: "#f8fafc" }}>
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: 12,
+                      border: "1px solid #e2e8e4",
+                      borderRadius: 8,
+                      background: "#f8fafc",
+                    }}
+                  >
                     <strong>{selectedPlot.id} 필지</strong> · {selectedPlot.stage}, 수위 {selectedPlot.water_cm}cm · 상태: {selectedPlot.status}
                   </div>
                 )}
@@ -171,7 +177,10 @@ const renderPage = () => {
               <section style={cardStyle}>
                 <div style={{ fontWeight: 700, marginBottom: 10 }}>오늘의 영농 작업 체크리스트</div>
                 {data.tasks.map((t) => (
-                  <label key={t.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, fontSize: 13, cursor: "pointer" }}>
+                  <label
+                    key={t.id}
+                    style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, fontSize: 13, cursor: "pointer" }}
+                  >
                     <input type="checkbox" checked={t.done} onChange={() => toggleTask(t.id)} />
                     <span style={{ textDecoration: t.done ? "line-through" : "none", color: t.done ? "#64748b" : "#0f172a" }}>
                       {t.text}
@@ -232,7 +241,9 @@ const renderPage = () => {
                     <td style={{ padding: 10 }}>{p.stage}</td>
                     <td style={{ padding: 10 }}>{p.water_cm}</td>
                     <td style={{ padding: 10 }}>{data.water.moisture_pct}</td>
-                    <td style={{ padding: 10 }}>{data.water.ec} / {data.water.ph}</td>
+                    <td style={{ padding: 10 }}>
+                      {data.water.ec} / {data.water.ph}
+                    </td>
                     <td style={{ padding: 10 }}>{p.status}</td>
                   </tr>
                 ))}
@@ -268,7 +279,10 @@ const renderPage = () => {
           <section style={cardStyle}>
             <div style={{ fontWeight: 700, marginBottom: 12 }}>영농 작업 일지 및 체크리스트</div>
             {data.tasks.map((t) => (
-              <label key={t.id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: "1px solid #f1f5f9", cursor: "pointer" }}>
+              <label
+                key={t.id}
+                style={{ display: "flex", gap: 8, alignItems: "center", padding: "8px 0", borderBottom: "1px solid #f1f5f9", cursor: "pointer" }}
+              >
                 <input type="checkbox" checked={t.done} onChange={() => toggleTask(t.id)} />
                 <span style={{ textDecoration: t.done ? "line-through" : "none", color: t.done ? "#64748b" : "#0f172a" }}>
                   {t.text}
@@ -282,7 +296,9 @@ const renderPage = () => {
         return (
           <section style={cardStyle}>
             <div style={{ fontWeight: 700, marginBottom: 8 }}>병해충 AI 진단 (Mock)</div>
-            <p style={{ fontSize: 14, color: "#475569" }}>최근 드론 예찰 기준 도열병·잎집무늬마름병 이상 징후 없음 (정상 6개 필지).</p>
+            <p style={{ fontSize: 14, color: "#475569" }}>
+              최근 드론 예찰 기준 도열병·잎집무늬마름병 이상 징후 없음 (정상 6개 필지).
+            </p>
           </section>
         );
 
@@ -305,7 +321,7 @@ const renderPage = () => {
             <div style={{ fontSize: 14, lineHeight: 1.8 }}>
               <div>농장명: {data.farm}</div>
               <div>대표 품종: {data.variety}</div>
-              <div>데이터 모드: Mock (`/api/dashboard`)</div>
+              <div>데이터 모드: Mock (/api/dashboard)</div>
             </div>
           </section>
         );
@@ -316,155 +332,52 @@ const renderPage = () => {
   };
 
   return (
-    <>
+    <div style={{ display: "flex", minHeight: "100vh", background: "#f4f7f5", fontFamily: "sans-serif" }}>
+      <aside style={{ width: 220, background: "#fff", borderRight: "1px solid #e2e8e4", padding: 16 }}>
+        <div style={{ fontWeight: 700, fontSize: 18, color: "#1b5e20", marginBottom: 20 }}>스마트 벼 농사</div>
+        {MENU.map((m) => (
+          <button
+            key={m}
+            onClick={() => setActiveMenu(m)}
+            style={{
+              display: "block",
+              width: "100%",
+              textAlign: "left",
+              padding: "10px 12px",
+              marginBottom: 4,
+              border: 0,
+              borderRadius: 8,
+              cursor: "pointer",
+              background: activeMenu === m ? "#e8f5e9" : "transparent",
+              color: activeMenu === m ? "#1b5e20" : "#334155",
+              fontWeight: activeMenu === m ? 700 : 400,
+            }}
+          >
+            {m}
+          </button>
+        ))}
+      </aside>
 
-      <div style={{ display: "flex", minHeight: "100vh", background: "#f4f7f5", fontFamily: "sans-serif" }}>
-        <aside style={{ width: 220, background: "#fff", borderRight: "1px solid #e2e8e4", padding: 16 }}>
-          <div style={{ fontWeight: 700, fontSize: 18, color: "#1b5e20", marginBottom: 20 }}>스마트 벼 농사</div>
-          {MENU.map((m) => (
-            <button
-              key={m}
-              onClick={() => setActiveMenu(m)}
-              style={{
-                display: "block",
-                width: "100%",
-                textAlign: "left",
-                padding: "10px 12px",
-                marginBottom: 4,
-                border: 0,
-                borderRadius: 8,
-                cursor: "pointer",
-                background: activeMenu === m ? "#e8f5e9" : "transparent",
-                color: activeMenu === m ? "#1b5e20" : "#334155",
-                fontWeight: activeMenu === m ? 700 : 400,
-              }}
-            >
-              {m}
-            </button>
-          ))}
-        </aside>
-
-        <main style={{ flex: 1, padding: 20, display: "grid", gap: 16, alignContent: "start" }}>
-          <header style={{ display: "flex", justifyContent: "space-between", background: "#fff", padding: "12px 18px", borderRadius: 12 }}>
-            <div>
-              <strong>{activeMenu}</strong>
-              <div style={{ fontSize: 12, color: "#64748b" }}>{data.farm}</div>
-            </div>
-            <div style={{ fontSize: 13, color: "#15803d" }}>● 시스템 정상 작동 중</div>
-          </header>
-
-          {renderPage()}
-        </main>
-      </div>
-
-
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+      <main style={{ flex: 1, padding: 20, display: "grid", gap: 16, alignContent: "start" }}>
+        <header
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            background: "#fff",
+            padding: "12px 18px",
+            borderRadius: 12,
+          }}
         >
-          Count is {count}
-        </button>
-      </section>
+          <div>
+            <strong>{activeMenu}</strong>
+            <div style={{ fontSize: 12, color: "#64748b" }}>{data.farm}</div>
+          </div>
+          <div style={{ fontSize: 13, color: "#15803d" }}>● 시스템 정상 작동 중</div>
+        </header>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+        {renderPage()}
+      </main>
+    </div>
   );
 
 }
