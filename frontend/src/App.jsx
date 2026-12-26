@@ -3,10 +3,13 @@ import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
+import { api } from "./api/client";
+import { AppShell } from "./components/layout/AppShell";
+import { cardStyle } from "./components/layout/styles";
 
 function App() {
 
-  const MENU = [
+  const MENUS = [
     "대시보드",
     "필지 위성 지도",
     "생육 및 센서 모니터링",
@@ -24,45 +27,107 @@ function App() {
     물관리필요: "#0288d1",
   }
 
-  const cardStyle = {
-    background: "#fff",
-    padding: 16,
-    borderRadius: 12,
-    border: "1px solid #e2e8e4",
-  }
+  // const cardStyle = {
+  //   background: "#fff",
+  //   padding: 16,
+  //   borderRadius: 12,
+  //   border: "1px solid #e2e8e4",
+  // }
 
   const [data, setData] = useState(null)
   const [selectedPlot, setSelectedPlot] = useState(null)
   const [activeMenu, setActiveMenu] = useState("대시보드")
   const [valveAuto, setValveAuto] = useState(true);
+  const [valveSaving, setValveSaving] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  const loadDashboard = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/dashboard");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const d = await res.json();
+      setData(d);
+      if (Array.isArray(d.plots) && d.plots.length > 0) {
+        setSelectedPlot((prev) => prev ?? d.plots[Math.min(2, d.plots.length - 1)]);
+      }
+      setError("");
+    } catch (err) {
+      setError(`대시보드 조회 실패: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    fetch("/api/dashboard")
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((d) => {
-        setData(d);
-        if (Array.isArray(d.plots) && d.plots.length > 0) {
-          setSelectedPlot(d.plots[Math.min(2, d.plots.length - 1)]);
-        }
-        //setSelectedPlot(d.plots[2]); // A-03 기본 선택
-      })
+    loadDashboard();
   }, [])
+
+  // useEffect(() => {
+  //   fetch("/api/dashboard")
+  //     .then((res) => {
+  //       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  //       return res.json();
+  //     })
+  //     .then((d) => {
+  //       setData(d);
+  //       if (Array.isArray(d.plots) && d.plots.length > 0) {
+  //         setSelectedPlot(d.plots[Math.min(2, d.plots.length - 1)]);
+  //       }
+  //       //setSelectedPlot(d.plots[2]); // A-03 기본 선택
+  //     })
+  // }, [])
 
   if (error)
     return <div style={{ padding: 24, color: "#b91c1c" }}>데이터 로드 실패: {error}</div>;
 
   if (!data) return <div style={{ padding: 24 }}>불러오는 중...</div>;
 
-  const toggleTask = (id) => {
+  // const toggleTask = (id) => {
+  //   setData((prev) => ({
+  //     ...prev,
+  //     tasks: prev.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+  //   }));
+  // }
+
+  const toggleTask = async (id) => {
+    const prevTasks = data.tasks;
+    const target = prevTasks.find((t) => t.id === id);
+    if (!target) return;
+
+    const nextDone = !target.done;
     setData((prev) => ({
       ...prev,
-      tasks: prev.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+      tasks: prev.tasks.map((t) => (t.id === id ? { ...t, done: nextDone } : t)),
     }));
-  }
+
+    try {
+      const updated = await api.patchTask(id, nextDone);
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) => (t.id === id ? updated : t)),
+      }));
+    } catch (err) {
+      setData((prev) => ({ ...prev, tasks: prevTasks }));
+      setError(`작업 상태 저장 실패: ${err.message}`);
+    }
+  };
+
+  const handleValveToggle = async (nextAuto) => {
+    const prevAuto = valveAuto;
+    setValveAuto(nextAuto);
+
+    try {
+      const result = await api.setValveAuto(nextAuto);
+      if (result?.state && typeof result.state.valve_auto === "boolean") {
+        setValveAuto(result.state.valve_auto);
+      }
+    } catch (err) {
+      setValveAuto(prevAuto);
+      setError(`물꼬 모드 변경 실패: ${err.message}`);
+    }
+  };
 
   const renderPage = () => {
     switch (activeMenu) {
@@ -257,8 +322,18 @@ function App() {
           <section style={cardStyle}>
             <div style={{ fontWeight: 700, marginBottom: 12 }}>자동 물꼬 및 수자원 제어</div>
             <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-              <input type="checkbox" checked={valveAuto} onChange={(e) => setValveAuto(e.target.checked)} />
-              <span>전체 자동 수위 조절 모드 ({valveAuto ? "ON" : "OFF"})</span>
+              {/* <input type="checkbox" checked={valveAuto} onChange={(e) => setValveAuto(e.target.checked)} />
+              <span>전체 자동 수위 조절 모드 ({valveAuto ? "ON" : "OFF"})</span> */}
+              <input
+                type="checkbox"
+                checked={valveAuto}
+                disabled={valveSaving}
+                onChange={(e) => handleValveToggle(e.target.checked)}
+              />
+              <span>
+                전체 자동 수위 조절 모드 ({valveAuto ? "ON" : "OFF"})
+                {valveSaving ? " · 반영 중..." : ""}
+              </span>
             </label>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
               {data.plots.map((p) => (
@@ -332,52 +407,19 @@ function App() {
   };
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", background: "#f4f7f5", fontFamily: "sans-serif" }}>
-      <aside style={{ width: 220, background: "#fff", borderRight: "1px solid #e2e8e4", padding: 16 }}>
-        <div style={{ fontWeight: 700, fontSize: 18, color: "#1b5e20", marginBottom: 20 }}>스마트 벼 농사</div>
-        {MENU.map((m) => (
-          <button
-            key={m}
-            onClick={() => setActiveMenu(m)}
-            style={{
-              display: "block",
-              width: "100%",
-              textAlign: "left",
-              padding: "10px 12px",
-              marginBottom: 4,
-              border: 0,
-              borderRadius: 8,
-              cursor: "pointer",
-              background: activeMenu === m ? "#e8f5e9" : "transparent",
-              color: activeMenu === m ? "#1b5e20" : "#334155",
-              fontWeight: activeMenu === m ? 700 : 400,
-            }}
-          >
-            {m}
-          </button>
-        ))}
-      </aside>
-
-      <main style={{ flex: 1, padding: 20, display: "grid", gap: 16, alignContent: "start" }}>
-        <header
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            background: "#fff",
-            padding: "12px 18px",
-            borderRadius: 12,
-          }}
-        >
-          <div>
-            <strong>{activeMenu}</strong>
-            <div style={{ fontSize: 12, color: "#64748b" }}>{data.farm}</div>
-          </div>
-          <div style={{ fontSize: 13, color: "#15803d" }}>● 시스템 정상 작동 중</div>
-        </header>
-
-        {renderPage()}
-      </main>
-    </div>
+    <AppShell
+        menus={MENUS}
+        activeMenu={activeMenu}
+        onSelectMenu={setActiveMenu}
+        farmName={data?.farm ?? "평택 해모이 농장 · 제1지구 (A-D 구역)"}
+        valveAuto={valveAuto}
+        onRefresh={loadDashboard}
+        loading={loading}
+        error={error}
+        onClearError={() => setError("")}
+    >
+      {renderPage()}
+    </AppShell>
   );
 
 }

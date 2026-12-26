@@ -1,3 +1,5 @@
+//SPA 구조(파일구조 변경전 초기상태)
+
 import { useEffect, useState } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
