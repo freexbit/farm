@@ -124,7 +124,7 @@ export default function App() {
           />
         );
       case "생육 및 센서 모니터링":
-        return <SensorsPage weather={data?.weather} water={data?.water} />;
+        return <SensorsPage plots={data?.plots} weather={data?.weather} water={data?.water} />;
       case "수자원/물꼬 제어":
         return (
           <WaterControlPage

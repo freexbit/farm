@@ -1,44 +1,73 @@
-const FALLBACK_PARCELS = [
-  { id: "A-1", stage: "분얼기", water_level_cm: 4.2, status: "양호", color: "#2e7d32" },
-  { id: "A-2", stage: "분얼기", water_level_cm: 3.8, status: "보통", color: "#81c784" },
-  { id: "B-1", stage: "분얼기", water_level_cm: 2.9, status: "물관리필요", color: "#0288d1" },
-  { id: "B-2", stage: "분얼기", water_level_cm: 4.5, status: "양호", color: "#2e7d32" },
-  { id: "C-1", stage: "분얼기", water_level_cm: 3.1, status: "주의", color: "#fbc02d" },
-  { id: "C-2", stage: "분얼기", water_level_cm: 4.0, status: "양호", color: "#2e7d32" },
-];
+const STATUS_COLOR = {
+  양호: "#2e7d32",
+  보통: "#81c784",
+  물관리필요: "#0288d1",
+  주의: "#fbc02d",
+  위험: "#dc2626",
+};
+
+const getWater = (p) =>
+  p?.water_cm ?? p?.water_level_cm ?? p?.waterLevel ?? p?.level_cm ?? "-";
 
 export function ParcelGrid({ parcels = [], selectedParcel, onSelectParcel }) {
-  const items = Array.isArray(parcels) ? parcels : FALLBACK_PARCELS;
-  const activeParcel = items.find((p) => p.id === selectedParcel) ?? items[0] ?? null;
+  const items = Array.isArray(parcels) ? parcels : [];
+
+  if (items.length === 0) {
+    return (
+      <div
+        style={{
+          padding: 28,
+          borderRadius: 10,
+          border: "1px dashed #cbd5e1",
+          background: "#f8fafc",
+          color: "#64748b",
+          textAlign: "center",
+          fontSize: 14,
+        }}
+      >
+        표시할 필지 데이터가 없습니다.
+      </div>
+    );
+  }
+
+  const selectedId = typeof selectedParcel === "string" ? selectedParcel : selectedParcel?.id;
+  const active = items.find((p) => p.id === selectedId) ?? items[0];
 
   return (
     <>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
         {items.map((p) => {
-          const selected = p.id === activeParcel?.id;
+          const selected = p.id === active?.id;
+          const status = p.status ?? "양호";
           return (
             <button
               key={p.id}
               type="button"
               onClick={() => onSelectParcel?.(p.id)}
               style={{
+                boxSizing: "border-box",
+                height: 92,
                 padding: 14,
                 borderRadius: 10,
-                border: selected ? "2px solid #0f172a" : "1px solid #cbd5e1",
-                background: p.color ?? "#dcfce7",
-                color: "#ffffff",
+                border: "1px solid #cbd5e1",
+                boxShadow: selected ? "inset 0 0 0 3px #0f172a" : "none",
+                background: p.color ?? STATUS_COLOR[status] ?? "#94a3b8",
+                color: status === "주의" ? "#0f172a" : "#ffffff",
+                fontWeight: 700,
                 cursor: "pointer",
                 textAlign: "center",
               }}
             >
-              <div style={{ fontWeight: 700, fontSize: 15 }}>{p.id}</div>
-              <div style={{ fontSize: 12, marginTop: 4 }}>수위 {p.water_level_cm}cm</div>
+              <div style={{ fontSize: 15 }}>{p.id}</div>
+              <div style={{ fontSize: 12, fontWeight: 400, marginTop: 4 }}>
+                수위 {getWater(p)}cm
+              </div>
             </button>
           );
         })}
       </div>
 
-      {activeParcel && (
+      {active && (
         <div
           style={{
             marginTop: 12,
@@ -50,8 +79,8 @@ export function ParcelGrid({ parcels = [], selectedParcel, onSelectParcel }) {
             textAlign: "center",
           }}
         >
-          <strong>{activeParcel.id} 필지</strong> · {activeParcel.stage ?? "분얼기"} · 수위{" "}
-          {activeParcel.water_level_cm}cm · 상태: {activeParcel.status}
+          <strong>{active.id} 필지</strong> · {active.stage ?? "분얼기"}, 수위{" "}
+          {getWater(active)}cm · 상태: {active.status ?? "양호"}
         </div>
       )}
     </>

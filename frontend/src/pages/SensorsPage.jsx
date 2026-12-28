@@ -1,73 +1,59 @@
 import { cardStyle } from "../components/layout/styles";
 
-export function SensorsPage({ weather = {}, water = {} }) {
-  const temp = weather.temp_c ?? weather.temp ?? 24;
-  const hourly = Array.isArray(weather.hourly)
-    ? weather.hourly
-    : [
-        { time: "12시", temp: 25 },
-        { time: "15시", temp: 27 },
-        { time: "18시", temp: 22 },
-        { time: "21시", temp: 18 },
-      ];
+const val = (v, fallback = "-") =>
+  v === undefined || v === null || v === "" ? fallback : v;
 
-  const level = water.water_level_cm ?? water.level_cm ?? water.level ?? 3.8;
-  const moisture = water.moisture_pct ?? water.moisture ?? 74;
+export function SensorsPage({ plots = [], water }) {
+  const rows = Array.isArray(plots) ? plots : [];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <section style={{ ...cardStyle, textAlign: "center" }}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 17, fontWeight: 700 }}>
-          실시간 기상 및 영농 환경
-        </h2>
-        <div style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.1 }}>{temp}°C</div>
-        <div style={{ fontSize: 12.5, color: "#64748b", marginTop: 6 }}>
-          {weather.condition ?? "맑음"} · 풍속 {weather.wind_ms ?? 2.3}m/s · 습도{" "}
-          {weather.humidity ?? 62}% · 일사량 {weather.solar_wm2 ?? 540}W/m²
-        </div>
+    <section style={cardStyle}>
+      <h2 style={{ margin: "0 0 14px", fontSize: 18, fontWeight: 700, textAlign: "center" }}>
+        필지별 센서 및 환경 지표
+      </h2>
 
-        <div
+      <div style={{ overflowX: "auto" }}>
+        <table
           style={{
-            display: "grid",
-            gridTemplateColumns: `repeat(${hourly.length}, 1fr)`,
-            gap: 8,
-            marginTop: 16,
-            paddingTop: 12,
-            borderTop: "1px solid #f1f5f9",
+            width: "100%",
+            borderCollapse: "collapse",
+            fontSize: 14,
+            textAlign: "center",
           }}
         >
-          {hourly.map((h) => (
-            <div key={h.time}>
-              <div style={{ fontSize: 12, color: "#64748b" }}>{h.time}</div>
-              <div style={{ fontSize: 14, fontWeight: 700, marginTop: 2 }}>{h.temp}°</div>
-            </div>
-          ))}
-        </div>
-      </section>
+          <thead>
+            <tr style={{ background: "#f1f5f9", color: "#334155" }}>
+              <th style={{ padding: "12px 8px", borderBottom: "1px solid #e2e8f0" }}>필지</th>
+              <th style={{ padding: "12px 8px", borderBottom: "1px solid #e2e8f0" }}>생육 단계</th>
+              <th style={{ padding: "12px 8px", borderBottom: "1px solid #e2e8f0" }}>수위(cm)</th>
+              <th style={{ padding: "12px 8px", borderBottom: "1px solid #e2e8f0" }}>토양 수분(%)</th>
+              <th style={{ padding: "12px 8px", borderBottom: "1px solid #e2e8f0" }}>EC / pH</th>
+              <th style={{ padding: "12px 8px", borderBottom: "1px solid #e2e8f0" }}>상태</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p, idx) => {
+              const level = p.water_cm ?? p.water_level_cm ?? water?.level_cm;
+              const moisture = p.moisture_pct ?? water?.moisture_pct;
+              const ec = p.ec ?? water?.ec;
+              const ph = p.ph ?? water?.ph;
 
-      <section style={{ ...cardStyle, textAlign: "center" }}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 17, fontWeight: 700 }}>
-          토양 및 논 물 수위 모니터링
-        </h2>
-        <div style={{ display: "flex", justifyContent: "space-around" }}>
-          <div>
-            <div style={{ fontSize: 12, color: "#64748b" }}>논 물 수위</div>
-            <div style={{ fontSize: 26, fontWeight: 800, color: "#15803d", marginTop: 2 }}>
-              {level} cm
-            </div>
-          </div>
-          <div>
-            <div style={{ fontSize: 12, color: "#64748b" }}>토양 수분</div>
-            <div style={{ fontSize: 26, fontWeight: 800, color: "#15803d", marginTop: 2 }}>
-              {moisture}%
-            </div>
-          </div>
-        </div>
-        <div style={{ fontSize: 12, color: "#64748b", marginTop: 12 }}>
-          토양 온도 {water.temp_c ?? 21.5}°C · EC {water.ec ?? 0.65} dS/m · pH{" "}
-          {water.ph ?? 6.4}
-        </div>
-      </section>
-    </div>
+              return (
+                <tr key={p.id ?? idx} style={{ borderBottom: "1px solid #eef2f6" }}>
+                  <td style={{ padding: "14px 8px", fontWeight: 700 }}>{val(p.id)}</td>
+                  <td style={{ padding: "14px 8px" }}>{val(p.stage, "분얼기")}</td>
+                  <td style={{ padding: "14px 8px" }}>{val(level)}</td>
+                  <td style={{ padding: "14px 8px" }}>{val(moisture)}</td>
+                  <td style={{ padding: "14px 8px" }}>
+                    {val(ec)} / {val(ph)}
+                  </td>
+                  <td style={{ padding: "14px 8px" }}>{val(p.status, "양호")}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
