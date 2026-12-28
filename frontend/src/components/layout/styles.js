@@ -13,13 +13,14 @@ export const shellStyle = {
 };
 
 export const sidebarStyle = {
-  width: 220,
-  background: "#fff", /* "#1b3a26", */
-  /* color: "#f8fafc", */
-  padding: "20px 14px",
+  width: 228,
+  background: "#ffffff",
+  color: "#334155",
+  padding: "16px 12px",
+  borderRight: "1px solid #e2e8f0",
   display: "flex",
   flexDirection: "column",
-  gap: 8,
+  gap: 6,
   flexShrink: 0,
 };
 
